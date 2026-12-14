@@ -12,6 +12,10 @@ using System.Runtime.CompilerServices;
 
 namespace Autarkysoft.Bitcoin.Cryptography.EllipticCurve.ModInv
 {
+    /// <summary>
+    /// Implementation of fast constant-time modular inversion using 62-bit signed limbs
+    /// represented as <see cref="ulong"/>.
+    /// </summary>
     public static class ModInv64
     {
 #if DEBUG
@@ -223,7 +227,7 @@ namespace Autarkysoft.Bitcoin.Cryptography.EllipticCurve.ModInv
                 g += x & mask2;
                 q += y & mask2;
                 r += z & mask2;
-                // In what follows, c1 is a condition mask for (zeta < 0) and (g & 1).
+                // In what follows, mask1 is a condition mask for (zeta < 0) and (g & 1).
                 mask1 &= mask2;
                 // Conditionally change zeta into -zeta-2 or zeta-1.
                 zeta = (zeta ^ (long)mask1) - 1;
