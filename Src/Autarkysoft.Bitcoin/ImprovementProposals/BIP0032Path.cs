@@ -4,6 +4,8 @@
 // file LICENCE or http://www.opensource.org/licenses/mit-license.php.
 
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 
@@ -17,10 +19,16 @@ namespace Autarkysoft.Bitcoin.ImprovementProposals
         /// <summary>
         /// Initializes a new instance of <see cref="BIP0032Path"/> using the given indexes.
         /// </summary>
-        /// <param name="ui">An array of indexes (use null, to represents the master)</param>
+        /// <exception cref="ArgumentException"/>
+        /// <param name="ui">An array of indexes (use null for master)</param>
         public BIP0032Path(params uint[] ui)
         {
-            Indexes = ui ?? new uint[0];
+            if (ui?.Length > byte.MaxValue)
+            {
+                throw new ArgumentException("Too many indexes. Depth cannot exceed 255 (more than 1 byte).");
+            }
+
+            Indexes = ui?.ToArray() ?? Array.Empty<uint>();
         }
 
         /// <summary>
@@ -35,50 +43,72 @@ namespace Autarkysoft.Bitcoin.ImprovementProposals
         {
             if (string.IsNullOrWhiteSpace(path))
             {
-                throw new ArgumentNullException("Path can not be null or empty.");
+                throw new ArgumentNullException(nameof(path), "Path cannot be null or empty.");
             }
-            path = path.ToLower();
-            if (!path.StartsWith("m"))
+
+            path = path.ToLowerInvariant();
+            string[] parts = path.Split('/'
+#if NET10_0_OR_GREATER
+                , StringSplitOptions.TrimEntries
+#endif
+                );
+#if !NET10_0_OR_GREATER
+            for (int i = 0; i < parts.Length; i++)
+            {
+                parts[i] = parts[i].Trim();
+            }
+#endif
+            if (parts[0] != "m")
             {
                 throw new FormatException("Path should start with letter \"m\".");
             }
 
-            string[] parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length > byte.MaxValue)
-            {
-                throw new FormatException("Depth can not be bigger than 1 byte.");
-            }
-
-            Indexes = new uint[0];
-
+            List<uint> temp = new List<uint>(parts.Length);
             if (parts.Length > 1)
             {
-                Indexes = new uint[parts.Length - 1];
                 for (int i = 1; i < parts.Length; i++)
                 {
-                    // remove any extra whitespace.
-                    string num = parts[i].Replace(" ", "");
-                    if (HardenedChars.Any(x => num.Contains(x)))
+                    if (string.IsNullOrWhiteSpace(parts[i]))
                     {
-                        num = num[0..^1];
-                        if (HardenedChars.Any(x => num.Contains(x)))
+                        if (i == parts.Length - 1)
                         {
-                            throw new FormatException("Input contains more than one indicator for hardened key.");
+                            break;
                         }
-                        Indexes[i - 1] = HardenedIndex;
+                        throw new FormatException("Malformed path string containing more than 1 separator per index.");
+                    }
+                    // remove any extra whitespace.
+                    string numStr = parts[i].Replace(" ", "");
+                    char lastChar = numStr[^1];
+                    uint num = 0;
+                    if (lastChar == HardenedChar || lastChar == HardenedCharAlt)
+                    {
+                        numStr = numStr[0..^1];
+                        num = HardenedIndex;
+                    }
+                    if (numStr.Contains(HardenedChar) || numStr.Contains(HardenedCharAlt))
+                    {
+                        throw new FormatException("Invalid hardened index indicator.");
                     }
 
-                    if (!uint.TryParse(num, out uint ui))
+                    if (!uint.TryParse(numStr, NumberStyles.None, CultureInfo.InvariantCulture, out uint ui))
                     {
-                        throw new FormatException($"Input ({num}) is not a valid positive number.");
+                        throw new FormatException($"Input ({numStr}) is not a valid positive number.");
                     }
                     if ((ui & HardenedIndex) != 0)
                     {
                         throw new FormatException("Index is too big.");
                     }
-                    Indexes[i - 1] += ui;
+                    num += ui;
+                    temp.Add(num);
                 }
             }
+
+            if (temp.Count > byte.MaxValue)
+            {
+                throw new FormatException("Too many indexes. Depth cannot exceed 255 (more than 1 byte).");
+            }
+
+            Indexes = temp.ToArray();
         }
 
         /// <summary>
@@ -91,7 +121,7 @@ namespace Autarkysoft.Bitcoin.ImprovementProposals
         {
             Indexes = mnType switch
             {
-                ElectrumMnemonic.MnemonicType.Undefined => new uint[0], // m/
+                ElectrumMnemonic.MnemonicType.Undefined => Array.Empty<uint>(), // m/
                 ElectrumMnemonic.MnemonicType.Standard => new uint[1], // m/0/
                 ElectrumMnemonic.MnemonicType.SegWit => new uint[2] { 0 + HardenedIndex, 0 }, // m/0'/0/
                 ElectrumMnemonic.MnemonicType.Legacy2Fa => new uint[2] { 1 + HardenedIndex, 0 }, // m/1'/0/
@@ -103,9 +133,13 @@ namespace Autarkysoft.Bitcoin.ImprovementProposals
 
 
         /// <summary>
-        /// Accepted hardened index indicators
+        /// Accepted hardened index indicator
         /// </summary>
-        public static readonly char[] HardenedChars = { '\'', 'h' };
+        public const char HardenedChar = '\'';
+        /// <summary>
+        /// Alternative accepted hardened index indicators
+        /// </summary>
+        public const char HardenedCharAlt = 'h';
         /// <summary>
         /// Minimum value for an index to be considered hardened
         /// </summary>
@@ -168,7 +202,7 @@ namespace Autarkysoft.Bitcoin.ImprovementProposals
         /// <param name="account">A zero index account number (BIP-44 suggests hardened values)</param>
         /// <param name="isChange">
         /// Indicates if the path is for external chain (main addresses used for payments) or change addresses. 
-        /// If true the last index is 1' otherwise 0'.
+        /// If true the last index is 1 otherwise 0.
         /// </param>
         /// <returns>New instance of <see cref="BIP0032Path"/></returns>
         public static BIP0032Path CreateBip44(CoinType ct, uint account, bool isChange)
@@ -194,7 +228,7 @@ namespace Autarkysoft.Bitcoin.ImprovementProposals
         /// <param name="account">A zero index account number (BIP-44 suggests hardened values)</param>
         /// <param name="isChange">
         /// Indicates if the path is for external chain (main addresses used for payments) or change addresses. 
-        /// If true the last index is 1' otherwise 0'.
+        /// If true the last index is 1 otherwise 0.
         /// </param>
         /// <returns>New instance of <see cref="BIP0032Path"/></returns>
         public static BIP0032Path CreateBip49(CoinType ct, uint account, bool isChange)
@@ -213,9 +247,15 @@ namespace Autarkysoft.Bitcoin.ImprovementProposals
         /// <summary>
         /// Adds the given index to the end of the index array (expands the array by one item).
         /// </summary>
+        /// <exception cref="ArgumentException"/>
         /// <param name="index">Index to add</param>
         public void Add(uint index)
         {
+            if (Indexes.Length >= byte.MaxValue)
+            {
+                throw new ArgumentException("Too many indexes. Depth cannot exceed 255 (more than 1 byte).");
+            }
+
             uint[] temp = new uint[Indexes.Length + 1];
             Buffer.BlockCopy(Indexes, 0, temp, 0, Indexes.Length * 4);
             temp[^1] = index;
@@ -233,7 +273,7 @@ namespace Autarkysoft.Bitcoin.ImprovementProposals
             {
                 if ((item & HardenedIndex) != 0)
                 {
-                    sb.Append($"/{item - HardenedIndex}{HardenedChars[0]}");
+                    sb.Append($"/{item - HardenedIndex}{HardenedChar}");
                 }
                 else
                 {

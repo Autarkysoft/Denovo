@@ -5,6 +5,7 @@
 
 using Autarkysoft.Bitcoin.ImprovementProposals;
 using System;
+using System.Linq;
 
 namespace Tests.Bitcoin.ImprovementProposals
 {
@@ -18,19 +19,48 @@ namespace Tests.Bitcoin.ImprovementProposals
             uint[] uints = { 0x80000000, 1, 0x80000000 + 2, 2 };
             BIP0032Path path = new(uints);
             Assert.Equal(uints, path.Indexes);
+
+            // Create a copy of the array so that changing the original doesn't change the indexes
+            Assert.Equal(0x80000000, path.Indexes[0]);
+            uints[0] = 0;
+            Assert.Equal(0x80000000, path.Indexes[0]);
         }
 
         [Fact]
         public void Constructor_FromUInts_NullTest()
         {
-            BIP0032Path path = new();
-            Assert.Empty(path.Indexes);
+            BIP0032Path path1 = new(); // parameterless constructor
+            BIP0032Path path2 = new((uint[])null!);
+            Assert.Empty(path1.Indexes);
+            Assert.Empty(path2.Indexes);
+        }
+
+        [Theory]
+        [InlineData(254, false)]
+        [InlineData(255, false)]
+        [InlineData(256, true)]
+        [InlineData(257, true)]
+        public void Constructor_FromUInts_OverflowTest(int count, bool overflow)
+        {
+            if (overflow)
+            {
+                Exception ex = Assert.Throws<ArgumentException>(() => new BIP0032Path(new uint[count]));
+                Assert.Contains("Too many indexes. Depth cannot exceed 255 (more than 1 byte).", ex.Message);
+            }
+            else
+            {
+                BIP0032Path path = new(new uint[count]);
+            }
         }
 
 
         [Theory]
         [InlineData("m", new uint[0])]
+        [InlineData("m ", new uint[0])]
+        [InlineData(" m ", new uint[0])]
         [InlineData("m/", new uint[0])]
+        [InlineData("m /", new uint[0])]
+        [InlineData("m/ ", new uint[0])]
         [InlineData("m/0", new uint[1] { 0 })]
         [InlineData("m/5", new uint[1] { 5 })]
         [InlineData("m/0'", new uint[1] { Hard })]
@@ -38,10 +68,16 @@ namespace Tests.Bitcoin.ImprovementProposals
         [InlineData("m/0'/1/2'/43", new uint[4] { Hard, 1, Hard + 2, 43 })]
         // With extra spaces:
         [InlineData("m/8 '/ 1/0 ' /12 ", new uint[4] { Hard + 8, 1, Hard, 12 })]
-        // Using 'h' and "H" to indicate hardened paths:
-        [InlineData("m/3h/2H/6", new uint[3] { Hard + 3, Hard + 2, 6 })]
+        // Using 'h' and "H" and "'" to indicate hardened paths:
+        [InlineData("m/3h/2H/6'", new uint[3] { Hard + 3, Hard + 2, Hard + 6 })]
         // Empty item at the end (extra /) is ignored
         [InlineData("m/5/", new uint[1] { 5 })]
+        // Empty item at the end followed by white-space is ignored
+        [InlineData("m/5/6/ ", new uint[2] { 5, 6 })]
+        // Upper boundary of non-hardened index
+        [InlineData("m/2147483647/ ", new uint[1] { 0x7fff_ffff })]
+        // Upper boundary of hardened index
+        [InlineData("m/2147483647'/ ", new uint[1] { 0xffff_ffff })]
         public void Constructor_FromStringTest(string toUse, uint[] expected)
         {
             BIP0032Path path = new(toUse);
@@ -54,34 +90,68 @@ namespace Tests.Bitcoin.ImprovementProposals
         [InlineData(" ")]
         public void Constructor_FromString_NullExceptionTest(string? path)
         {
-            Assert.Throws<ArgumentNullException>(() => new BIP0032Path(path));
+            Assert.Throws<ArgumentNullException>(() => new BIP0032Path(path!));
         }
 
         [Theory]
         [InlineData("0'/1/2'/2", "Path should start with letter \"m\".")]
-        [InlineData("m/1/2'h", "Input contains more than one indicator for hardened key.")]
+        [InlineData("master/1/2'/2", "Path should start with letter \"m\".")]
+        [InlineData("mm/1/2'/2", "Path should start with letter \"m\".")]
+        [InlineData("m/1/2'h", "Invalid hardened index indicator.")]
+        [InlineData("m/1/1h2", "Invalid hardened index indicator.")]
         [InlineData("m/1/g", "Input (g) is not a valid positive number.")]
+        [InlineData("m/1/a", "Input (a) is not a valid positive number.")]
+        [InlineData("m/+1/2", "Input (+1) is not a valid positive number.")]
+        [InlineData("m/-1/2", "Input (-1) is not a valid positive number.")]
+        [InlineData("m/1.0/2", "Input (1.0) is not a valid positive number.")]
+        [InlineData("m//1", "Malformed path string containing more than 1 separator per index.")]
+        [InlineData("m///1", "Malformed path string containing more than 1 separator per index.")]
+        [InlineData("m/1//2", "Malformed path string containing more than 1 separator per index.")]
+        [InlineData("m/ /1", "Malformed path string containing more than 1 separator per index.")]
         [InlineData("m/1/-1", "Input (-1) is not a valid positive number.")]
         [InlineData("m/2147483648/2", "Index is too big.")]
+        [InlineData("m/2147483648'/2", "Index is too big.")]
         public void Constructor_FromString_FormatExceptionTest(string path, string expErr)
         {
             Exception ex = Assert.Throws<FormatException>(() => new BIP0032Path(path));
             Assert.Contains(expErr, ex.Message);
         }
 
-        [Fact]
-        public void Constructor_FromString_DepthOverflowTest()
+        [Theory]
+        [InlineData(254, false)]
+        [InlineData(255, false)]
+        [InlineData(256, true)]
+        [InlineData(257, true)]
+        public void Constructor_FromString_DepthOverflowTest(int count, bool overflow)
         {
-            char[] temp = new char[511];
+            char[] temp = new char[1 + (count * 2)];
             temp[0] = 'm';
             for (int i = 1; i < temp.Length; i += 2)
             {
                 temp[i] = '/';
                 temp[i + 1] = '1';
             }
-            Exception ex = Assert.Throws<FormatException>(() => new BIP0032Path(new string(temp)));
-            Assert.Contains("Depth can not be bigger than 1 byte.", ex.Message);
+
+            if (overflow)
+            {
+                Exception ex = Assert.Throws<FormatException>(() => new BIP0032Path(new string(temp)));
+                Assert.Contains("Too many indexes. Depth cannot exceed 255 (more than 1 byte).", ex.Message);
+            }
+            else
+            {
+                BIP0032Path path = new(new string(temp));
+                Assert.Equal(count, path.Indexes.Length);
+            }
         }
+
+        [Fact]
+        public void Constructor_FromString_MaxDepthWithTrailingSlashTest()
+        {
+            string pathString = "m/" + string.Join("/", Enumerable.Repeat("1", 255)) + "/";
+            BIP0032Path path = new(pathString);
+            Assert.Equal(255, path.Indexes.Length);
+        }
+
 
         [Theory]
         [InlineData(ElectrumMnemonic.MnemonicType.Undefined, new uint[0])]
@@ -96,7 +166,7 @@ namespace Tests.Bitcoin.ImprovementProposals
         }
 
         [Fact]
-        public void Constructor_FromElectrumMnType_ExcetionTest()
+        public void Constructor_FromElectrumMnType_ExceptionTest()
         {
             ElectrumMnemonic.MnemonicType invalidType = (ElectrumMnemonic.MnemonicType)1000;
             Exception ex = Assert.Throws<ArgumentException>(() => new BIP0032Path(invalidType));
@@ -151,6 +221,33 @@ namespace Tests.Bitcoin.ImprovementProposals
 
             path.Add(Hard);
             Assert.Equal(new uint[] { 1, 0x12345678, 3, 5, Hard }, path.Indexes);
+        }
+
+        [Fact]
+        public void Add_ToEmptyTest()
+        {
+            BIP0032Path path = new();
+            path.Add(5);
+            Assert.Equal(new uint[] { 5 }, path.Indexes);
+        }
+
+        [Theory]
+        [InlineData(254, false)]
+        [InlineData(255, true)]
+        public void Add_OverflowTest(int initialCount, bool overflow)
+        {
+            BIP0032Path path = new(new uint[initialCount]);
+            if (overflow)
+            {
+                Exception ex = Assert.Throws<ArgumentException>(() => path.Add(5));
+                Assert.Contains("Too many indexes. Depth cannot exceed 255 (more than 1 byte).", ex.Message);
+            }
+            else
+            {
+                path.Add(5);
+                Assert.Equal(initialCount + 1, path.Indexes.Length);
+                Assert.Equal(5U, path.Indexes[^1]);
+            }
         }
 
         [Theory]
