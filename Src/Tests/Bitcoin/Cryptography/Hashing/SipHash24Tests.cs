@@ -6,7 +6,6 @@
 using Autarkysoft.Bitcoin.Cryptography.Hashing;
 using System;
 using System.Linq;
-using Xunit;
 
 namespace Tests.Bitcoin.Cryptography.Hashing
 {
@@ -115,6 +114,8 @@ namespace Tests.Bitcoin.Cryptography.Hashing
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => SipHash24.ComputeHash(null, Array.Empty<byte>()));
             Assert.Throws<ArgumentOutOfRangeException>(() => SipHash24.ComputeHash(Array.Empty<byte>(), Array.Empty<byte>()));
+            Assert.Throws<ArgumentOutOfRangeException>(() => SipHash24.ComputeHash(new byte[15], Array.Empty<byte>()));
+            Assert.Throws<ArgumentOutOfRangeException>(() => SipHash24.ComputeHash(new byte[17], Array.Empty<byte>()));
         }
     }
 }

@@ -8,7 +8,7 @@ using System;
 namespace Autarkysoft.Bitcoin.Cryptography.Hashing
 {
     /// <summary>
-    /// Implementation of non-cryptographic hash function called SipHash with c=2 and d=4
+    /// Implementation of SipHash-2-4, a keyed 64-bit hash function (with c=2 and d=4).
     /// <para/>https://131002.net/siphash/siphash.pdf
     /// </summary>
     public static class SipHash24
