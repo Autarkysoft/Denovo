@@ -8,7 +8,7 @@ using System;
 namespace Autarkysoft.Bitcoin.Cryptography.Hashing
 {
     /// <summary>
-    /// Implementation of version 3 of the non-cryptographic hash function called MurmurHash
+    /// Implementation of MurmurHash3 x86_32, a non-cryptographic hash function
     /// </summary>
     public static class Murmur3
     {
