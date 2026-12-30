@@ -5,8 +5,8 @@
 
 using Autarkysoft.Bitcoin.Encoders;
 using System;
+using System.Collections.Generic;
 using System.Text;
-using Xunit;
 
 namespace Tests.Bitcoin.Encoders
 {
@@ -18,32 +18,33 @@ namespace Tests.Bitcoin.Encoders
         [InlineData("01")]
         [InlineData("12abcf")]
         [InlineData("12ABCF")]
+        [InlineData("12AbcF")]
         [InlineData("0x12abcf")]
         public void IsValidTest(string hex)
         {
             Assert.True(Base16.IsValid(hex));
         }
 
-        [Theory]
-        [InlineData(null)]
-        [InlineData(" ")]
-        [InlineData("3")]
-        [InlineData("abc")]
-        [InlineData("ABC")]
-        [InlineData("abcg")]
-        [InlineData("0x1")]
-        public void IsValid_FalseTest(string hex)
+        public static IEnumerable<TheoryDataRow<string>> GetInvlidCases()
         {
-            Assert.False(Base16.IsValid(hex));
+            yield return null!;
+            yield return " ";
+            yield return "3";
+            yield return "x";
+            yield return "g";
+            yield return "0g";
+            yield return "123";
+            yield return "abc";
+            yield return "ABC";
+            yield return "abcg";
+            yield return "0x1";
         }
 
-        [Fact]
-        public void TryDecodeTest()
+        [Theory]
+        [MemberData(nameof(GetInvlidCases))]
+        public void IsValid_FalseTest(string? hex)
         {
-            // DecodeTest is testing TryDecode by calling Decode
-            bool b = Base16.TryDecode("foo", out byte[] result);
-            Assert.False(b);
-            Assert.Null(result);
+            Assert.False(Base16.IsValid(hex!));
         }
 
         [Theory]
@@ -54,26 +55,28 @@ namespace Tests.Bitcoin.Encoders
         [InlineData(new byte[] { 16, 42, 255 }, "102aff")]
         [InlineData(new byte[] { 16, 42, 255 }, "0x102aff")]
         [InlineData(new byte[] { 0, 0, 2 }, "000002")]
+        // Mixed cases:
+        [InlineData(new byte[] { 0xAB, 0xCD }, "ABCD")]
+        [InlineData(new byte[] { 0xAB, 0xCD }, "abcd")]
+        [InlineData(new byte[] { 0xAB, 0xCD }, "AbCd")]
+        [InlineData(new byte[] { 0xAB, 0xCD }, "0xAbCd")]
         public void DecodeTest(byte[] expected, string hex)
         {
             byte[] actual = Base16.Decode(hex);
             Assert.Equal(expected, actual);
+
+            bool b = Base16.TryDecode(hex, out byte[]? result);
+            Assert.True(b);
+            Assert.Equal(expected, result);
         }
 
         [Theory]
-        [InlineData(null)]
-        [InlineData(" ")]
-        [InlineData("x")]
-        public void Decode_ExceptionTest(string hex)
+        [MemberData(nameof(GetInvlidCases))]
+        public void Decode_InvlidTest(string? hex)
         {
-            Assert.Throws<ArgumentException>(() => Base16.Decode(hex));
-        }
+            Assert.Throws<ArgumentException>(() => Base16.Decode(hex!));
 
-        [Fact]
-        public void TryDecodeReverseTest()
-        {
-            // DecodeReverseTest is testing TryDecodeReverse by calling DecodeReverse
-            bool b = Base16.TryDecodeReverse("foo", out byte[] result);
+            bool b = Base16.TryDecode(hex!, out byte[]? result);
             Assert.False(b);
             Assert.Null(result);
         }
@@ -90,6 +93,21 @@ namespace Tests.Bitcoin.Encoders
         {
             byte[] actual = Base16.DecodeReverse(hex);
             Assert.Equal(expected, actual);
+
+            bool b = Base16.TryDecodeReverse(hex, out byte[]? result);
+            Assert.True(b);
+            Assert.Equal(expected, result);
+        }
+
+        [Theory]
+        [MemberData(nameof(GetInvlidCases))]
+        public void DecodeReverse_InvlidTest(string? hex)
+        {
+            Assert.Throws<ArgumentException>(() => Base16.DecodeReverse(hex!));
+
+            bool b = Base16.TryDecodeReverse(hex!, out byte[]? result);
+            Assert.False(b);
+            Assert.Null(result);
         }
 
         [Theory]
@@ -132,12 +150,9 @@ namespace Tests.Bitcoin.Encoders
             Assert.Equal(hexRev, actualHexRev);
             Assert.Equal(allHexChars, actualBytes);
             Assert.Equal(allHexCharsRev, actualBytesRev);
-        }
 
-        [Fact]
-        public void Encode_ExceptionTest()
-        {
-            Assert.Throws<ArgumentNullException>(() => Base16.Encode(null));
+            Assert.Equal(hexRev, Base16.EncodeReverse(allHexChars));
+            Assert.Equal(allHexChars, Base16.DecodeReverse(hexRev));
         }
 
         [Theory]
@@ -153,9 +168,16 @@ namespace Tests.Bitcoin.Encoders
         }
 
         [Fact]
-        public void EncodeReverse_ExceptionTest()
+        public void Encode_NullTest()
         {
-            Assert.Throws<ArgumentNullException>(() => Base16.EncodeReverse(null));
+            string actual1 = Base16.Encode(null);
+            string actual2 = Base16.Encode(default);
+            string actual3 = Base16.EncodeReverse(null);
+            string actual4 = Base16.EncodeReverse(default);
+            Assert.Equal(string.Empty, actual1);
+            Assert.Equal(string.Empty, actual2);
+            Assert.Equal(string.Empty, actual3);
+            Assert.Equal(string.Empty, actual4);
         }
     }
 }

@@ -34,7 +34,7 @@ namespace Autarkysoft.Bitcoin.Encoders
             {
                 return false;
             }
-            if (hexToCheck.StartsWith(Prefix))
+            if (hexToCheck.StartsWith(Prefix, StringComparison.Ordinal))
             {
                 hexToCheck = hexToCheck[2..];
             }
@@ -50,11 +50,11 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// <param name="hex">Hex to convert</param>
         /// <param name="result">Decoded result</param>
         /// <returns>True if the input is a valid base-16 encoded string; otherwise false.</returns>
-        public static bool TryDecode(string hex, out byte[] result)
+        public static bool TryDecode(string hex, out byte[]? result)
         {
             if (IsValid(hex))
             {
-                int start = hex.StartsWith(Prefix) ? 2 : 0;
+                int start = hex.StartsWith(Prefix, StringComparison.Ordinal) ? 2 : 0;
                 ReadOnlySpan<char> vs = hex.AsSpan(start);
 
                 result = new byte[vs.Length / 2];
@@ -86,7 +86,7 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// <returns>An array of bytes</returns>
         public static byte[] Decode(string hex)
         {
-            if (TryDecode(hex, out byte[] result))
+            if (TryDecode(hex, out byte[]? result) && result != null)
             {
                 return result;
             }
@@ -104,11 +104,11 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// <param name="hex">Hex to convert</param>
         /// <param name="result">Decoded result</param>
         /// <returns>True if the input is a valid base-16 encoded string; otherwise false.</returns>
-        public static bool TryDecodeReverse(string hex, out byte[] result)
+        public static bool TryDecodeReverse(string hex, out byte[]? result)
         {
             if (IsValid(hex))
             {
-                int start = hex.StartsWith(Prefix) ? 2 : 0;
+                int start = hex.StartsWith(Prefix, StringComparison.Ordinal) ? 2 : 0;
                 ReadOnlySpan<char> vs = hex.AsSpan(start);
 
                 result = new byte[vs.Length / 2];
@@ -141,7 +141,7 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// <returns>An array of bytes</returns>
         public static byte[] DecodeReverse(string hex)
         {
-            if (TryDecodeReverse(hex, out byte[] result))
+            if (TryDecodeReverse(hex, out byte[]? result) && result != null)
             {
                 return result;
             }
@@ -154,15 +154,10 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// <summary>
         /// Converts the given byte array to base-16 (Hexadecimal) encoded string.
         /// </summary>
-        /// <exception cref="ArgumentNullException"/>
-        /// <param name="data">The array of bytes to convert</param>
+        /// <param name="data">The bytes to convert</param>
         /// <returns>Base-16 (Hexadecimal) encoded string.</returns>
         public static string Encode(ReadOnlySpan<byte> data)
         {
-            if (data == null)
-                throw new ArgumentNullException(nameof(data), "Byte array can not be null.");
-
-
             Span<char> ca = new char[data.Length * 2];
             int b;
             for (int i = 0; i < data.Length; i++)
@@ -179,15 +174,10 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// Converts the given byte array to base-16 (Hexadecimal) encoded string in reverse order.
         /// That is 0xabcd turns into 0xcdab.
         /// </summary>
-        /// <exception cref="ArgumentNullException"/>
-        /// <param name="data">The array of bytes to convert</param>
+        /// <param name="data">The bytes to convert</param>
         /// <returns>Base-16 (Hexadecimal) encoded string in reverse order.</returns>
         public static string EncodeReverse(ReadOnlySpan<byte> data)
         {
-            if (data == null)
-                throw new ArgumentNullException(nameof(data), "Byte array can not be null.");
-
-
             Span<char> ca = new char[data.Length * 2];
             int b;
             for (int i = 0, j = data.Length - 1; i < data.Length && j >= 0; i++, j--)
