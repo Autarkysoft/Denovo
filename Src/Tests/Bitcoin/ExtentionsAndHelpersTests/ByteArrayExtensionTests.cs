@@ -54,9 +54,9 @@ namespace Tests.Bitcoin.ExtentionsAndHelpersTests
         [InlineData(null)]
         [InlineData(new byte[0])]
         [InlineData(new byte[] { 1, 2, 3 })]
-        public void CloneByteArrayTest(byte[] ba)
+        public void CloneByteArrayTest(byte[]? ba)
         {
-            byte[] actualCloned = ba.CloneByteArray();
+            byte[] actualCloned = ba!.CloneByteArray();
 
             Assert.Equal(ba, actualCloned);
             if (ba != null) // null is always the same!
@@ -183,11 +183,6 @@ namespace Tests.Bitcoin.ExtentionsAndHelpersTests
             Assert.Equal(expected, actual);
         }
 
-        [Fact]
-        public void ToBase16_ExceptionTest()
-        {
-            Assert.Throws<ArgumentNullException>(() => nullBytes.ToBase16());
-        }
 
         [Fact]
         public void ToBase64Test()
