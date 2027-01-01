@@ -37,7 +37,7 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// <param name="encoded">Base-43 encoded string</param>
         /// <param name="result">Byte array of the given string</param>
         /// <returns>True if the conversion was successful; otherwise false.</returns>
-        public static bool TryDecode(string encoded, out byte[] result)
+        public static bool TryDecode(string encoded, out byte[]? result)
         {
             if (Base58.HasValidChars(encoded, Base58.Mode.B43))
             {
@@ -67,21 +67,10 @@ namespace Autarkysoft.Bitcoin.Encoders
 
 
         /// <summary>
-        /// Converts the given byte array to its equivalent string representation that is encoded with base-58 digits.
+        /// Converts the given byte array to its equivalent string representation that is encoded with base-43 digits.
         /// </summary>
-        /// <remarks>
-        /// Unlike Decode functions, using BigInteger here makes things slightly faster. 
-        /// The difference will be more noticeable with larger byte arrays such as extended keys (BIP32).
-        /// </remarks>
-        /// <exception cref="ArgumentNullException"/>
-        /// <param name="data">Byte array to encode.</param>
-        /// <returns>The string representation in base-58.</returns>
-        public static string Encode(ReadOnlySpan<byte> data)
-        {
-            if (data == null)
-                throw new ArgumentNullException(nameof(data), "Input can not be null.");
-
-            return Base58.Encode(data, Base58.Mode.B43);
-        }
+        /// <param name="data">Bytes to encode.</param>
+        /// <returns>The string representation in base-43.</returns>
+        public static string Encode(ReadOnlySpan<byte> data) => Base58.Encode(data, Base58.Mode.B43);
     }
 }

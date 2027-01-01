@@ -6,13 +6,13 @@
 using Autarkysoft.Bitcoin.Encoders;
 using System;
 using System.Collections.Generic;
-using Xunit;
 
 namespace Tests.Bitcoin.Encoders
 {
     public class Base43Tests
     {
         [Theory]
+        [InlineData("")]
         [InlineData("A")]
         [InlineData("123")]
         [InlineData("123ABC")]
@@ -22,26 +22,26 @@ namespace Tests.Bitcoin.Encoders
             Assert.True(Base43.IsValid(b43));
         }
 
-        public static IEnumerable<object[]> GetInvalidCases()
+        public static IEnumerable<TheoryDataRow<string?>> GetInvalidCases()
         {
-            yield return new object[] { null };
-            yield return new object[] { " " };
-            yield return new object[] { "123%" };
-            yield return new object[] { "123 4" };
-            yield return new object[] { "a" };
+            yield return new(null);
+            yield return new(" ");
+            yield return new("123%");
+            yield return new("123 4");
+            yield return new("a");
         }
 
         [Theory]
         [MemberData(nameof(GetInvalidCases))]
-        public void IsValid_FailTest(string invalid)
+        public void IsValid_FailTest(string? invalid)
         {
-            Assert.False(Base43.IsValid(invalid));
+            Assert.False(Base43.IsValid(invalid!));
         }
 
 
-        // Electrum version 3.3.6 was used to produce the following 3 test cases
         public static IEnumerable<TheoryDataRow<byte[], string>> GetEncodeDecodeCases()
         {
+            // Electrum version 3.3.6 was used to produce the following 3 test cases
             yield return new(
                 Helper.HexToBytes("020000000001012005273af813ba23b0c205e4b145e525c280dd876e061f35bff7db9b2e0043640100000000fdffffff02d885010000000000160014e73f444b8767c84afb46ef4125d8b81d2542a53d00e1f5050000000017a914052ed032f5c74a636ed5059611bb90012d40316c870247304402200c628917673d75f05db893cc377b0a69127f75e10949b35da52aa1b77a14c350022055187adf9a668fdf45fc09002726ba7160e713ed79dddcd20171308273f1a2f1012103cb3e00561c3439ccbacc033a72e0513bcfabff8826de0bc651d661991ade6171049e1600"),
                 "64XF-8+PM6*4IYN-QWW$B2QLNW+:C8-$I$-+T:L.6DKXTSWSFFONDP1J/MOS3SPK0-SYVW38U9.3+A1/*2HTHQTJGP79LVEK-IITQJ1H.C/X$NSOV$8DWR6JAFWXD*LX4-EN0.BDOF+PPYPH16$NM1H.-MAA$V1SCP0Q.6Y5FR822S6K-.5K5F.Z4Q:0SDRG-4GEBLAO4W9Z*H-$1-KDYAFOGF675W0:CK5M1LT92IG:3X60P3GKPM:X2$SP5A7*LT9$-TTEG0/DRZYV$7B4ADL9CVS5O7YG.J64HLZ24MVKO/-GV:V.T/L$D3VQ:MR8--44HK8W"
@@ -54,12 +54,13 @@ namespace Tests.Bitcoin.Encoders
                 "EFS+4WQ2R.5QWTVLQS.BWHG21Q-M0HVA+KKLG+9RYJ2B/GHJ$3OUOKH32U0NISGM$CI*KI24$PKQI0F*GA..*DW:UJ4FM-6S3B*VIJ0.M8M*DVCR9+TNG2R/IMZY0A72MS8+QMTO*:25V577L*DRC78WBK0BNAK7/8JQR-FA/L-KNBBKTQRZEU93T/Z/.7OBC6A7WWZ49DNHLG:X37ISM2+.ZT4ZC00.G8K8O6NM48GRR+N/-W/ASXT5VLPPHPRWR2PHMLZWDYAN8DMW$1EKD/EU4LHQWIKM0N42B*/32MQ1C:I17FMQVVQF6OA*X1RW8X.H17040FPH8/L5HBPFTTT0PMJGR9I0/J0+4PS5WJE/:W-Y.YA:SMFZMO36IMK0P/KUHVR.44OPT$TD*ZHSPZVULFWH75T+APO636*NYL19ZJIU3N37$KN7OY7*WOA498BWCPM$G6::C:YPDZ:PUISTZB-RL**B/QAX+HA*55O+:R/L8*J9B*G:QU6FS+HS+:OXPKOP-GDJK$NU72E4Y11BZENGIJWLWZ+C:01G$H-*LY5.LGC5I1A4G7$KT9BZ81LEPV5D09RAKI5BW1*O8QWMIIG17/8$J0X:W7F9FC7EMQRLESY2NNNVLZTHWB/FJVB-*.5JU0GQ*3JIBTQ$OR3AHTJ-U-C-8MWV$R::*VTRY-2+*H7U594$0JCN27R9*TY0+8:3Q7T/HES5OF*GLL::5Z8M$JNCLLKH6:J:GCT$E:27AXUA1L4ROJO3*-86C2QH.9TBNP0SS51XRL/J7:-+QES+37SOZIJCKG2XOUVPJR:F+MGS1L6-8/YA.6BKZ+FMF8F:OT2P4X:9M4P8IGM-/UUSS8S5*8YMZ$S+JKY.DHDCY$$+F53TGYK1.RHYA68-KO3O:$$IO/R9995TPAE6FF6$UOAUD5A2YLY.Q$VE$Q*0437K-DHKRFM$Q$3G:58+GER9D.6S$EW++HBBE0T62MAA/$-A2OV22QHY.JHK:6GNT.QQ*5YWZKCZI$+IQPU0UT/0H0PR9BYB1BB-Y+A.Q2HD$JP+:AT0CQR$R3PVHC9K/IPTVWJK0J4$J-B-CL6713L5PM-33-.CHXGJ$*ME.U-71V2JNX*W7JYC$V2VEEL:3GU3HGV84O.5PT+K*NB/2.-0.GCQNJ*ZOC$M2Y86V:URJ4/.ZVK6X1I--.B9NAWE54IDPLRN0FSWYGA/INDLPUBW7SZ/YADHWFLU*MWI121O2Y56QWG.EFNLSIVAVXYF$.:N/OU-PS7U/*Z94CR7T0+.F+RL9.-U5FQ1QL/A2$O2E0$TP-AX4*55QET9BPH6:K+CD$.+$*F0BUWSW.*$IF*WIC+UMJRZP5.50V1DMTIZ.D/2+$0T-GDBE7LHPGY0X0:G/*ZPTAMQABEC4HPML4UCLSAR-.5UT-X1.PMM60HUFAF"
             );
             // Edge cases for encoding leading zero bytes:
+            yield return new(new byte[0], string.Empty);
             yield return new(new byte[1], "0");
-            yield return new(new byte[2], "00");
             yield return new(new byte[2], "00");
             yield return new(new byte[1] { 1 }, "1");
             yield return new(new byte[2] { 0, 1 }, "01");
             yield return new(new byte[1] { 0x2b }, "10");
+            yield return new(new byte[1] { 0xff }, "5.");
         }
 
         [Theory]
@@ -68,14 +69,22 @@ namespace Tests.Bitcoin.Encoders
         {
             byte[] actual = Base43.Decode(encoded);
             Assert.Equal(expected, actual);
+
+            bool b = Base43.TryDecode(encoded, out byte[]? actual2);
+            Assert.True(b);
+            Assert.Equal(expected, actual2);
         }
 
         [Theory]
         [MemberData(nameof(GetInvalidCases))]
-        public void Decode_ExceptionTest(string invalid)
+        public void Decode_ExceptionTest(string? invalid)
         {
-            Exception ex = Assert.Throws<FormatException>(() => Base43.Decode(invalid));
+            Exception ex = Assert.Throws<FormatException>(() => Base43.Decode(invalid!));
             Assert.Contains("Input is not a valid Base-43 encoded string.", ex.Message);
+
+            bool b = Base43.TryDecode(invalid!, out byte[]? actual);
+            Assert.False(b);
+            Assert.Null(actual);
         }
 
         [Theory]
@@ -84,12 +93,6 @@ namespace Tests.Bitcoin.Encoders
         {
             string actual = Base43.Encode(data);
             Assert.Equal(expected, actual);
-        }
-
-        [Fact]
-        public void Encode_ExceptionTest()
-        {
-            Assert.Throws<ArgumentNullException>(() => Base43.Encode(null));
         }
     }
 }

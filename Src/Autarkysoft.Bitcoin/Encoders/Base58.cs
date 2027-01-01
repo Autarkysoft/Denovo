@@ -20,7 +20,7 @@ namespace Autarkysoft.Bitcoin.Encoders
     public static class Base58
     {
         /// <summary>
-        /// The 32 characters used by this encoding
+        /// The 58 characters used by this encoding
         /// </summary>
         /// <remarks>All letters excluding 0OIl</remarks>
         public const string CharSet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -107,7 +107,7 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// <param name="encoded">Base-58 encoded string</param>
         /// <param name="result">Byte array of the given string</param>
         /// <returns>True if the conversion was successful; otherwise false.</returns>
-        public static bool TryDecode(string encoded, out byte[] result)
+        public static bool TryDecode(string encoded, out byte[]? result)
         {
             if (HasValidChars(encoded, Mode.B58))
             {
@@ -136,10 +136,10 @@ namespace Autarkysoft.Bitcoin.Encoders
         }
 
 
-        internal static byte[] DecodeWithoutValidation(string validB58EncodedString, Mode mode)
+        internal static byte[] DecodeWithoutValidation(string validB58OrB43, Mode mode)
         {
-            Debug.Assert(validB58EncodedString != null);
-            Debug.Assert(Enum.IsDefined(typeof(Mode), mode));
+            Debug.Assert(validB58OrB43 != null);
+            Debug.Assert(mode == Mode.B58 || mode == Mode.B43);
 
             int baseValue = mode == Mode.B58 ? 58 : 43;
             int logBaseValue = mode == Mode.B58 ? Log58 : Log43;
@@ -147,20 +147,22 @@ namespace Autarkysoft.Bitcoin.Encoders
 
             int index = 0;
             int leadingZeroCount = 0;
-            while (index < validB58EncodedString.Length && validB58EncodedString[index] == chars[0])
+            while (index < validB58OrB43.Length && validB58OrB43[index] == chars[0])
             {
                 leadingZeroCount++;
                 index++;
             }
 
-            // This is a basic base conversion based on a simple principle that the total value is calculated like this:
+            // This is a basic base conversion based on a simple principle.
+            // The total value is calculated by processing each digit from left to right.
+            // For base-58:
             // charIndex0 * 58^0 + charIndex1 * 58^1 + charIndex2 * 58^2 = charIndex0 + 58*(charIndex1 + 58*(charIndex2)) ...
 
             // Base-256 (byte array) in big-endian order with length = log(58)/log(256) rounded up.
-            byte[] b256 = new byte[(validB58EncodedString.Length - index) * logBaseValue / 1000 + 1];
-            for (; index < validB58EncodedString.Length; index++)
+            byte[] b256 = new byte[(validB58OrB43.Length - index) * logBaseValue / 1000 + 1];
+            for (; index < validB58OrB43.Length; index++)
             {
-                int carry = chars.IndexOf(validB58EncodedString[index]);
+                int carry = chars.IndexOf(validB58OrB43[index]);
                 for (int i = b256.Length - 1; i >= 0; i--)
                 {
                     carry += baseValue * b256[i];
@@ -193,7 +195,7 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// <param name="b58EncodedStringWithChecksum">Base-58 encoded string with checksum</param>
         /// <param name="result">Byte array of the given string</param>
         /// <returns>True if the conversion was successful; otherwise false.</returns>
-        public static bool TryDecodeWithChecksum(string b58EncodedStringWithChecksum, out byte[] result)
+        public static bool TryDecodeWithChecksum(string b58EncodedStringWithChecksum, out byte[]? result)
         {
             if (HasValidChars(b58EncodedStringWithChecksum, Mode.B58))
             {
@@ -250,7 +252,6 @@ namespace Autarkysoft.Bitcoin.Encoders
 
         internal static string Encode(ReadOnlySpan<byte> data, Mode mode)
         {
-            Debug.Assert(data != null);
             Debug.Assert(Enum.IsDefined(typeof(Mode), mode));
 
             int baseValue = mode == Mode.B58 ? 58 : 43;
@@ -264,7 +265,7 @@ namespace Autarkysoft.Bitcoin.Encoders
                 result.Insert(0, chars[(int)remainder]);
             }
 
-            // Append first character in the CharSet (1 for Base-58, 0 for Base-43) for each leading 0 byte
+            // Prefix first character in the CharSet (1 for Base-58, 0 for Base-43) for each leading 0 byte
             for (var i = 0; i < data.Length && data[i] == 0; i++)
             {
                 result.Insert(0, chars[0]);
@@ -280,29 +281,18 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// Unlike Decode functions, using BigInteger here makes things slightly faster. 
         /// The difference will be more noticeable with larger byte arrays such as extended keys (BIP32).
         /// </remarks>
-        /// <exception cref="ArgumentNullException"/>
-        /// <param name="data">Byte array to encode.</param>
+        /// <param name="data">Bytes to encode.</param>
         /// <returns>The string representation in base-58.</returns>
-        public static string Encode(ReadOnlySpan<byte> data)
-        {
-            if (data == null)
-                throw new ArgumentNullException(nameof(data), "Input can not be null.");
-
-            return Encode(data, Mode.B58);
-        }
+        public static string Encode(ReadOnlySpan<byte> data) => Encode(data, Mode.B58);
 
         /// <summary>
         /// Converts the given byte array to its equivalent string representation that is encoded with base-58 digits,
         /// with 4 byte appended checksum.
         /// </summary>
-        /// <exception cref="ArgumentNullException"/>
-        /// <param name="data">Byte array to encode.</param>
+        /// <param name="data">Bytes to encode.</param>
         /// <returns>The string representation in base-58 with a checksum.</returns>
         public static string EncodeWithChecksum(ReadOnlySpan<byte> data)
         {
-            if (data == null)
-                throw new ArgumentNullException(nameof(data), "Input can not be null!");
-
             Span<byte> checksum = CalculateChecksum(data);
             Span<byte> buffer = new byte[checksum.Length + data.Length];
             data.CopyTo(buffer);
