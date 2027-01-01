@@ -147,7 +147,7 @@ namespace Autarkysoft.Bitcoin.Encoders
 
             int index = 0;
             int leadingZeroCount = 0;
-            while (index < validB58EncodedString.Length && validB58EncodedString[index] == '1')
+            while (index < validB58EncodedString.Length && validB58EncodedString[index] == chars[0])
             {
                 leadingZeroCount++;
                 index++;
@@ -264,10 +264,10 @@ namespace Autarkysoft.Bitcoin.Encoders
                 result.Insert(0, chars[(int)remainder]);
             }
 
-            // Append `1` for each leading 0 byte
+            // Append first character in the CharSet (1 for Base-58, 0 for Base-43) for each leading 0 byte
             for (var i = 0; i < data.Length && data[i] == 0; i++)
             {
-                result.Insert(0, '1');
+                result.Insert(0, chars[0]);
             }
 
             return result.ToString();
