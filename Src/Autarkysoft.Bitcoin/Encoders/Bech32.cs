@@ -178,7 +178,7 @@ namespace Autarkysoft.Bitcoin.Encoders
             return Polymod(temp) == (mode == Mode.B32 ? V0CS : V1CS);
         }
 
-        private static byte[] ConvertBits(ReadOnlySpan<byte> data, int fromBits, int toBits, bool pad = true)
+        private static byte[]? ConvertBits(ReadOnlySpan<byte> data, int fromBits, int toBits, bool pad = true)
         {
             // TODO: 
             // We can use a method similar to BIP39 here to avoid the nested loop, usage of List, increase the speed,
@@ -248,7 +248,7 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// <param name="witVer">Witness version</param>
         /// <param name="hrp">Human readable part</param>
         /// <returns>True if the coversion was successful; otherwise false.</returns>
-        public static bool TryDecode(string bech32EncodedString, Mode mode, out byte[] result, out byte witVer, out string hrp)
+        public static bool TryDecode(string bech32EncodedString, Mode mode, out byte[]? result, out byte witVer, out string? hrp)
         {
             result = null;
             witVer = 0;
@@ -256,7 +256,7 @@ namespace Autarkysoft.Bitcoin.Encoders
 
             if (!HasValidChars(bech32EncodedString))
                 return false;
-            if (!Enum.IsDefined(typeof(Mode), mode))
+            if (mode != Mode.B32 && mode != Mode.B32m)
                 return false;
 
             byte[] b32Arr = Bech32Decode(bech32EncodedString, out hrp);
@@ -293,7 +293,7 @@ namespace Autarkysoft.Bitcoin.Encoders
         {
             if (!HasValidChars(bech32EncodedString))
                 throw new FormatException("Input is not a valid bech32 encoded string.");
-            if (!Enum.IsDefined(typeof(Mode), mode))
+            if (mode != Mode.B32 && mode != Mode.B32m)
                 throw new ArgumentException("Undefined encoding mode.");
 
             byte[] b32Arr = Bech32Decode(bech32EncodedString, out hrp);
@@ -306,7 +306,7 @@ namespace Autarkysoft.Bitcoin.Encoders
                 throw new FormatException("Invalid checksum.");
             }
 
-            byte[] b256Arr = ConvertBits(b32Arr.SubArray(1, b32Arr.Length - CheckSumSize - 1), 5, 8, false);
+            byte[]? b256Arr = ConvertBits(b32Arr.SubArray(1, b32Arr.Length - CheckSumSize - 1), 5, 8, false);
             if (b256Arr == null)
             {
                 throw new FormatException("Invalid data format.");
@@ -323,24 +323,28 @@ namespace Autarkysoft.Bitcoin.Encoders
         /// </summary>
         /// <exception cref="ArgumentNullException"/>
         /// <exception cref="ArgumentOutOfRangeException"/>
-        /// <param name="data">Byte array to encode</param>
+        /// <param name="data">Bytes to encode</param>
         /// <param name="mode">Encoding mode</param>
         /// <param name="witVer">Witness version</param>
         /// <param name="hrp">Human readable part</param>
         /// <returns>The string representation in bech-32 with a checksum.</returns>
         public static string Encode(ReadOnlySpan<byte> data, Mode mode, byte witVer, string hrp)
         {
-            if (data == null || data.Length == 0)
+            if (data.Length == 0)
                 throw new ArgumentNullException(nameof(data), "Data can not be null or empty.");
-            if (!Enum.IsDefined(typeof(Mode), mode))
+            if (mode != Mode.B32 && mode != Mode.B32m)
                 throw new ArgumentException("Undefined encoding mode.");
             if (!IsValidHrp(hrp))
                 throw new FormatException("Invalid HRP.");
             if (witVer >= CharSet.Length)
                 throw new ArgumentOutOfRangeException($"Witness version can not be bigger than {CharSet.Length - 1}.");
 
-
-            byte[] b32Arr = ConvertBits(data, 8, 5, true).AppendToBeginning(witVer);
+            byte[]? converted = ConvertBits(data, 8, 5, true);
+            if (converted is null)
+            {
+                throw new FormatException("Invalid input data.");
+            }
+            byte[] b32Arr = converted.AppendToBeginning(witVer);
             byte[] checksum = CalculateCheckSum(hrp, b32Arr, mode);
             b32Arr = b32Arr.ConcatFast(checksum);
 

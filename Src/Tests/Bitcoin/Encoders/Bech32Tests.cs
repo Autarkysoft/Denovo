@@ -6,7 +6,6 @@
 using Autarkysoft.Bitcoin.Encoders;
 using System;
 using System.Collections.Generic;
-using Xunit;
 
 namespace Tests.Bitcoin.Encoders
 {
@@ -76,9 +75,9 @@ namespace Tests.Bitcoin.Encoders
         [InlineData("", Bech32.Mode.B32m)]
         [InlineData(" ", Bech32.Mode.B32m)]
         [InlineData("a12UEl5l", Bech32.Mode.B32m)]
-        public void IsValid_FailTest(string input, Bech32.Mode mode)
+        public void IsValid_FailTest(string? input, Bech32.Mode mode)
         {
-            Assert.False(Bech32.IsValid(input, mode));
+            Assert.False(Bech32.IsValid(input!, mode));
         }
 
         [Fact]
@@ -105,98 +104,98 @@ namespace Tests.Bitcoin.Encoders
         }
 
 
-        public static IEnumerable<object[]> GetEncodeCases()
+        public static IEnumerable<TheoryDataRow<byte[], Bech32.Mode, byte, string, string>> GetEncodeCases()
         {
             // byte[] data, encoding mode, byte witVer, string hrp, string bech32
-            yield return new object[]
-            {
+            yield return new
+            (
                 Helper.HexToBytes("751e76e8199196d454941c45d1b3a323f1433bd6"),
                 Bech32.Mode.B32,
                 0,
                 "bc",
                 "BC1QW508D6QEJXTDG4Y5R3ZARVARY0C5XW7KV8F3T4"
-            };
-            yield return new object[]
-            {
+            );
+            yield return new
+            (
                 Helper.HexToBytes("1863143c14c5166804bd19203356da136c985678cd4d27a1b8c6329604903262"),
                 Bech32.Mode.B32,
                 0,
                 "tb",
                 "tb1qrp33g0q5c5txsp9arysrx4k6zdkfs4nce4xj0gdcccefvpysxf3q0sl5k7"
-            };
-            yield return new object[]
-            {
+            );
+            yield return new
+            (
                 Helper.HexToBytes("751e76e8199196d454941c45d1b3a323f1433bd6751e76e8199196d454941c45d1b3a323f1433bd6"),
                 Bech32.Mode.B32,
                 1,
                 "bc",
                 "bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7k7grplx"
-            };
-            yield return new object[]
-            {
+            );
+            yield return new
+            (
                 Helper.HexToBytes("751e"),
                 Bech32.Mode.B32,
                 16,
                 "bc",
                 "BC1SW50QA3JX3S"
-            };
-            yield return new object[]
-            {
+            );
+            yield return new
+            (
                 Helper.HexToBytes("751e76e8199196d454941c45d1b3a323"),
                 Bech32.Mode.B32,
                 2,
                 "bc",
                 "bc1zw508d6qejxtdg4y5r3zarvaryvg6kdaj"
-            };
-            yield return new object[]
-            {
+            );
+            yield return new
+            (
                 Helper.HexToBytes("000000c4a5cad46221b2a187905e5266362b99d5e91c6ce24d165dab93e86433"),
                 Bech32.Mode.B32,
                 0,
                 "tb",
                 "tb1qqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesrxh6hy"
-            };
+            );
             // BIP-350
-            yield return new object[]
-            {
+            yield return new
+            (
                 Helper.HexToBytes("751e76e8199196d454941c45d1b3a323f1433bd6751e76e8199196d454941c45d1b3a323f1433bd6"),
                 Bech32.Mode.B32m,
                 1,
                 "bc",
                 "bc1pw508d6qejxtdg4y5r3zarvary0c5xw7kw508d6qejxtdg4y5r3zarvary0c5xw7kt5nd6y"
-            };
-            yield return new object[]
-            {
+            );
+            yield return new
+            (
                 Helper.HexToBytes("751e"),
                 Bech32.Mode.B32m,
                 16,
                 "bc",
                 "BC1SW50QGDZ25J"
-            };
-            yield return new object[]
-            {
+            );
+            yield return new
+            (
                 Helper.HexToBytes("751e76e8199196d454941c45d1b3a323"),
                 Bech32.Mode.B32m,
                 2,
                 "bc",
                 "bc1zw508d6qejxtdg4y5r3zarvaryvaxxpcs"
-            };
-            yield return new object[]
-            {
+            );
+            yield return new
+            (
                 Helper.HexToBytes("000000c4a5cad46221b2a187905e5266362b99d5e91c6ce24d165dab93e86433"),
                 Bech32.Mode.B32m,
                 1,
                 "tb",
                 "tb1pqqqqp399et2xygdj5xreqhjjvcmzhxw4aywxecjdzew6hylgvsesf3hn0c"
-            };
-            yield return new object[]
-            {
+            );
+            yield return new
+            (
                 Helper.HexToBytes("79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798"),
                 Bech32.Mode.B32m,
                 1,
                 "bc",
                 "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0"
-            };
+            );
         }
 
         [Theory]
@@ -213,7 +212,7 @@ namespace Tests.Bitcoin.Encoders
         [MemberData(nameof(GetEncodeCases))]
         public void TryDecodeTest(byte[] expBa, Bech32.Mode mode, byte expWitVer, string expHrp, string bechStr)
         {
-            bool b = Bech32.TryDecode(bechStr, mode, out byte[] actualBa, out byte actualWitVer, out string actualHrp);
+            bool b = Bech32.TryDecode(bechStr, mode, out byte[]? actualBa, out byte actualWitVer, out string? actualHrp);
 
             Assert.True(b);
             Assert.Equal(expBa, actualBa);
@@ -247,17 +246,17 @@ namespace Tests.Bitcoin.Encoders
         [InlineData("tb1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vq47Zagq", Bech32.Mode.B32m, 255, ".", "Input is not a valid bech32 encoded string.")]
         [InlineData("bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7v07qwwzcrf", Bech32.Mode.B32m, 255, "bc", "Invalid data format.")]
         [InlineData("tb1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vpggkg4j", Bech32.Mode.B32m, 255, "tb", "Invalid data format.")]
-        public void Decode_ExceptionTests(string bech, Bech32.Mode mode, byte expWitVer, string expHrp, string expErr)
+        public void Decode_ExceptionTests(string? bech, Bech32.Mode mode, byte expWitVer, string expHrp, string expErr)
         {
             byte actWitVer = 255;
-            string actHrp = ".";
-            Exception ex = Assert.Throws<FormatException>(() => Bech32.Decode(bech, mode, out actWitVer, out actHrp));
+            string? actHrp = ".";
+            Exception ex = Assert.Throws<FormatException>(() => Bech32.Decode(bech!, mode, out actWitVer, out actHrp));
 
             Assert.Equal(expWitVer, actWitVer);
             Assert.Equal(expHrp, actHrp);
             Assert.Contains(expErr, ex.Message);
 
-            bool b = Bech32.TryDecode(bech, mode, out byte[] result, out actWitVer, out actHrp);
+            bool b = Bech32.TryDecode(bech!, mode, out byte[]? result, out actWitVer, out actHrp);
             Assert.False(b);
             Assert.Null(result);
             Assert.Equal(0, actWitVer);
@@ -266,7 +265,7 @@ namespace Tests.Bitcoin.Encoders
         [Theory]
         [InlineData(null)]
         [InlineData(new byte[0])]
-        public void Encode_NullExceptionTests(byte[] data)
+        public void Encode_NullExceptionTests(byte[]? data)
         {
             Exception ex = Assert.Throws<ArgumentNullException>(() => Bech32.Encode(data, Bech32.Mode.B32, 0, "bc"));
             Assert.Contains("Data can not be null or empty.", ex.Message);
@@ -287,9 +286,9 @@ namespace Tests.Bitcoin.Encoders
         [InlineData(" ")]
         [InlineData("012345678901234567890123456789012345678901234567890123456789012345678901234567891234")]
 
-        public void Encode_FormatExceptionTests(string hrp)
+        public void Encode_FormatExceptionTests(string? hrp)
         {
-            Exception ex = Assert.Throws<FormatException>(() => Bech32.Encode(new byte[1], Bech32.Mode.B32, 0, hrp));
+            Exception ex = Assert.Throws<FormatException>(() => Bech32.Encode(new byte[1], Bech32.Mode.B32, 0, hrp!));
             Assert.Contains("Invalid HRP.", ex.Message);
         }
 
